@@ -1,0 +1,5 @@
+{
+  "name": "Khan Expense Manager",
+  "description": "A modern expense manager for Khan Bookseller & Photostat to track supplier payables and customer receivables. Easily manage purchases, sales on credit, and payments.",
+  "requestFramePermissions": []
+}

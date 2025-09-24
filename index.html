@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Khan Expense Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'primary': '#1e3a8a',
+              'secondary': '#1e40af',
+              'accent': '#3b82f6',
+              'light': '#f1f5f9',
+              'dark': '#0f172a',
+              'success': '#10b981',
+              'danger': '#ef4444',
+            },
+          }
+        }
+      }
+    </script>
+    <style>
+      @media print {
+        body > #root {
+          display: none;
+        }
+        body > #print-container {
+          display: block;
+        }
+        @page {
+            size: A4;
+            margin: 1cm;
+        }
+        .printable-area {
+            color: #000 !important;
+        }
+      }
+      #print-container {
+        display: none;
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.1.1",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.1.1/",
+    "react/": "https://aistudiocdn.com/react@^19.1.1/",
+    "recharts": "https://aistudiocdn.com/recharts@^3.2.1",
+    "react-dom": "https://aistudiocdn.com/react-dom@^19.1.1"
+  }
+}
+</script>
+</head>
+  <body class="bg-slate-100 dark:bg-dark">
+    <div id="root"></div>
+    <div id="print-container"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>
