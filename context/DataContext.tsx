@@ -1,6 +1,6 @@
-import React, { createContext, useContext, ReactNode } from 'react';
-import useLocalStorage from '../hooks/useLocalStorage';
+import React, { createContext, useContext, ReactNode, useState, useEffect, useCallback, useMemo } from 'react';
 import { AppData, Supplier, Customer, Transaction, TransactionType } from '../types';
+import { db } from '../services/db';
 
 interface DataContextProps {
   suppliers: Supplier[];
@@ -17,131 +17,66 @@ interface DataContextProps {
 
 const DataContext = createContext<DataContextProps | undefined>(undefined);
 
-const initialData: AppData = {
-  suppliers: [],
-  customers: [],
-};
-
 export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [data, setData] = useLocalStorage<AppData>('khan-expense-manager-data', initialData);
+  const [data, setData] = useState<AppData>({ suppliers: [], customers: [] });
 
-  const addSupplier = (name: string) => {
-    const newSupplier: Supplier = {
-      id: `sup_${new Date().getTime()}`,
-      name,
-      transactions: [],
-      balance: 0,
-    };
-    setData({ ...data, suppliers: [...data.suppliers, newSupplier] });
-  };
+  useEffect(() => {
+    setData(db.getData());
+  }, []);
 
-  const addCustomer = (name: string) => {
-    const newCustomer: Customer = {
-      id: `cus_${new Date().getTime()}`,
-      name,
-      transactions: [],
-      balance: 0,
-    };
-    setData({ ...data, customers: [...data.customers, newCustomer] });
-  };
+  const addSupplier = useCallback((name: string) => {
+    const newData = db.addSupplier(name);
+    setData(newData);
+  }, []);
 
-  const addTransaction = (partyId: string, transactionData: Omit<Transaction, 'id' | 'date'>, partyType: 'supplier' | 'customer') => {
-    const newTransaction: Transaction = {
-      ...transactionData,
-      id: `txn_${new Date().getTime()}`,
-      date: new Date().toISOString(),
-    };
+  const addCustomer = useCallback((name: string) => {
+    const newData = db.addCustomer(name);
+    setData(newData);
+  }, []);
 
-    const updateParty = (party: Supplier | Customer) => {
-      const updatedTransactions = [newTransaction, ...party.transactions];
-      let newBalance = party.balance;
+  const addTransaction = useCallback((partyId: string, transactionData: Omit<Transaction, 'id' | 'date'>, partyType: 'supplier' | 'customer') => {
+    const newData = db.addTransaction(partyId, transactionData, partyType);
+    setData(newData);
+  }, []);
 
-      if (partyType === 'supplier') {
-        if (newTransaction.type === TransactionType.PURCHASE) {
-          newBalance += newTransaction.amount;
-        } else if (newTransaction.type === TransactionType.PAYMENT_TO_SUPPLIER) {
-          newBalance -= newTransaction.amount;
-        }
-      } else { // customer
-        if (newTransaction.type === TransactionType.CREDIT_SALE) {
-          newBalance += newTransaction.amount;
-        } else if (newTransaction.type === TransactionType.PAYMENT_FROM_CUSTOMER) {
-          newBalance -= newTransaction.amount;
-        }
-      }
-      
-      return { ...party, transactions: updatedTransactions, balance: newBalance };
-    };
-
-    if (partyType === 'supplier') {
-      setData({
-        ...data,
-        suppliers: data.suppliers.map(s => s.id === partyId ? updateParty(s) : s),
-      });
-    } else {
-      setData({
-        ...data,
-        customers: data.customers.map(c => c.id === partyId ? updateParty(c) : c),
-      });
-    }
-  };
-
-  const deleteTransaction = (partyId: string, transactionId: string, partyType: 'supplier' | 'customer') => {
-    const updateParty = (party: Supplier | Customer) => {
-        const txToDelete = party.transactions.find(t => t.id === transactionId);
-        if (!txToDelete) return party;
-
-        const updatedTransactions = party.transactions.filter(t => t.id !== transactionId);
-        let newBalance = party.balance;
-
-        if (partyType === 'supplier') {
-            if (txToDelete.type === TransactionType.PURCHASE) {
-                newBalance -= txToDelete.amount;
-            } else if (txToDelete.type === TransactionType.PAYMENT_TO_SUPPLIER) {
-                newBalance += txToDelete.amount;
-            }
-        } else { // customer
-            if (txToDelete.type === TransactionType.CREDIT_SALE) {
-                newBalance -= txToDelete.amount;
-            } else if (txToDelete.type === TransactionType.PAYMENT_FROM_CUSTOMER) {
-                newBalance += txToDelete.amount;
-            }
-        }
-        return { ...party, transactions: updatedTransactions, balance: newBalance };
-    };
-
-    if (partyType === 'supplier') {
-        setData({
-            ...data,
-            suppliers: data.suppliers.map(s => s.id === partyId ? updateParty(s) : s),
-        });
-    } else {
-        setData({
-            ...data,
-            customers: data.customers.map(c => c.id === partyId ? updateParty(c) : c),
-        });
-    }
-  };
+  const deleteTransaction = useCallback((partyId: string, transactionId: string, partyType: 'supplier' | 'customer') => {
+    const newData = db.deleteTransaction(partyId, transactionId, partyType);
+    setData(newData);
+  }, []);
   
-  const getPartyById = (id: string, type: 'supplier' | 'customer') => {
+  const getPartyById = useCallback((id: string, type: 'supplier' | 'customer') => {
       if(type === 'supplier') {
           return data.suppliers.find(s => s.id === id);
       }
       return data.customers.find(c => c.id === id);
-  }
+  }, [data.customers, data.suppliers]);
 
-  const totalPayables = data.suppliers.reduce((acc, s) => acc + s.balance, 0);
-  const totalReceivables = data.customers.reduce((acc, c) => acc + c.balance, 0);
+  const totalPayables = useMemo(() => data.suppliers.reduce((acc, s) => acc + s.balance, 0), [data.suppliers]);
+  const totalReceivables = useMemo(() => data.customers.reduce((acc, c) => acc + c.balance, 0), [data.customers]);
 
-  const allTransactions = [...data.suppliers, ...data.customers]
-    .flatMap(p => p.transactions.map(t => ({...t, partyName: p.name})))
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    
-  const recentTransactions = allTransactions.slice(0, 5);
+  const recentTransactions = useMemo(() => {
+    const allTransactions = [...data.suppliers, ...data.customers]
+      .flatMap(p => p.transactions.map(t => ({...t, partyName: p.name})))
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return allTransactions.slice(0, 5);
+  }, [data.suppliers, data.customers]);
+
+  const value = useMemo(() => ({
+    suppliers: data.suppliers,
+    customers: data.customers,
+    addSupplier,
+    addCustomer,
+    addTransaction,
+    deleteTransaction,
+    getPartyById,
+    totalPayables,
+    totalReceivables,
+    recentTransactions
+  }), [data.suppliers, data.customers, addSupplier, addCustomer, addTransaction, deleteTransaction, getPartyById, totalPayables, totalReceivables, recentTransactions]);
 
 
   return (
-    <DataContext.Provider value={{ suppliers: data.suppliers, customers: data.customers, addSupplier, addCustomer, addTransaction, deleteTransaction, getPartyById, totalPayables, totalReceivables, recentTransactions }}>
+    <DataContext.Provider value={value}>
       {children}
     </DataContext.Provider>
   );

@@ -19,7 +19,7 @@ const PartyList: React.FC<PartyListProps> = ({ parties, partyType, title }) => {
   const [modalType, setModalType] = useState<'purchase' | 'payment' | 'credit_sale' | 'receive_payment' | null>(null);
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
 
-  const { addTransaction, deleteTransaction, getPartyById } = useData();
+  const { addTransaction, deleteTransaction } = useData();
   const { print } = usePrinter();
 
   const today = new Date();
@@ -29,6 +29,14 @@ const PartyList: React.FC<PartyListProps> = ({ parties, partyType, title }) => {
   
   const [reportData, setReportData] = useState<{openingBalance: number, periodTransactions: Transaction[]}>({ openingBalance: 0, periodTransactions: []});
 
+  // Keep selectedParty state in sync with the parties prop from context
+  useEffect(() => {
+    if (selectedParty) {
+        const updatedParty = parties.find(p => p.id === selectedParty.id);
+        setSelectedParty(updatedParty || null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parties]);
 
   useEffect(() => {
     if (selectedParty) {
@@ -62,7 +70,7 @@ const PartyList: React.FC<PartyListProps> = ({ parties, partyType, title }) => {
 
 
   const handleSelectParty = (partyId: string) => {
-    const party = getPartyById(partyId, partyType);
+    const party = parties.find(p => p.id === partyId);
     setSelectedParty(party || null);
   };
   
@@ -86,10 +94,6 @@ const PartyList: React.FC<PartyListProps> = ({ parties, partyType, title }) => {
     }
 
     addTransaction(selectedParty.id, { description, amount, type: transactionType }, partyType);
-    
-    const updatedParty = getPartyById(selectedParty.id, partyType);
-    setSelectedParty(updatedParty || null);
-
     setIsAddModalOpen(false);
   };
 
@@ -100,10 +104,6 @@ const PartyList: React.FC<PartyListProps> = ({ parties, partyType, title }) => {
   const confirmDelete = () => {
     if (selectedParty && transactionToDelete) {
       deleteTransaction(selectedParty.id, transactionToDelete.id, partyType);
-      
-      const updatedParty = getPartyById(selectedParty.id, partyType);
-      setSelectedParty(updatedParty || null);
-      
       setTransactionToDelete(null);
     }
   };
